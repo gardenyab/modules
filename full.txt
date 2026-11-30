@@ -1,3 +1,5 @@
 BotCleaner
-schedule
+Schedule
 PhotoMeta
+ColorPick
+SteamDeals

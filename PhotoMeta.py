@@ -1,8 +1,8 @@
 # meta developer: @pixelazer_modules
+# meta banner: https://raw.githubusercontent.com/gardenyab/modules/refs/heads/main/assets/pixelazer_m_photometa.png
 # scope: heroku_min 2.0.0
 # scope: inline
 # requires: pillow
-# meta banner: https://raw.githubusercontent.com/gardenyab/modules/refs/heads/main/assets/pixelazer_m_photometa.png.png
 
 __version__ = (1, 0, 0)
 
