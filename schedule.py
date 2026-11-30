@@ -1,4 +1,5 @@
 # meta developer: @pixelazer_modules
+# meta banner: https://raw.githubusercontent.com/gardenyab/modules/refs/heads/main/assets/pixelazer_m_schedule.png
 # scope: heroku_min 2.0.0
 # scope: inline
 
