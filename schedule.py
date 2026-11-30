@@ -14,8 +14,8 @@ import uuid
 
 from herokutl.tl.types import Message
 
-from pixelazer import loader, utils
-from pixelazer.inline.types import InlineQuery
+from heroku import loader, utils
+from heroku.inline.types import InlineQuery
 
 logger = logging.getLogger(__name__)
 
@@ -132,6 +132,13 @@ def _default_preset() -> dict:
 def _fmt_hhmm(total_minutes: int) -> str:
     total_minutes %= 24 * 60
     return f"{total_minutes // 60:02d}:{total_minutes % 60:02d}"
+
+
+def _safe_int(value, fallback: int) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return fallback
 
 
 def _plural_ru(count: int, one: str, few: str, many: str) -> str:
@@ -352,10 +359,16 @@ class ScheduleMod(loader.Module):
 
     def _format_count(self, count: int) -> str:
         word = self.config["lesson_word"]
-        if word == "пара":
-            label = _plural_ru(count, "пара", "пары", "пар")
+        if self._is_ru():
+            if word == "пара":
+                label = _plural_ru(count, "пара", "пары", "пар")
+            else:
+                label = _plural_ru(count, "урок", "урока", "уроков")
         else:
-            label = _plural_ru(count, "урок", "урока", "уроков")
+            if word == "пара":
+                label = "pair" if count == 1 else "pairs"
+            else:
+                label = "lesson" if count == 1 else "lessons"
         return f"{count} {label}"
 
     def _prefix_for_offset(self, offset: int) -> str | None:
@@ -466,14 +479,14 @@ class ScheduleMod(loader.Module):
 
         start_str = global_start if use_global or not day_data.get("startTime") else day_data["startTime"]
         lesson_dur = (
-            global_dur
+            _safe_int(global_dur, 45)
             if use_global or day_data.get("lessonDurationMin") is None
-            else int(day_data["lessonDurationMin"])
+            else _safe_int(day_data["lessonDurationMin"], _safe_int(global_dur, 45))
         )
         default_break = (
-            global_break
+            _safe_int(global_break, 5)
             if use_global or day_data.get("breakDurationMin") is None
-            else int(day_data["breakDurationMin"])
+            else _safe_int(day_data["breakDurationMin"], _safe_int(global_break, 5))
         )
 
         show_notes = self.config["show_notes"]
@@ -481,6 +494,8 @@ class ScheduleMod(loader.Module):
         entries = []
 
         for idx, lesson in enumerate(lessons, start=1):
+            if not isinstance(lesson, dict):
+                continue
             cur_start = (
                 _parse_hhmm(lesson["startTime"], cursor_min)
                 if lesson.get("startTime")
@@ -494,7 +509,7 @@ class ScheduleMod(loader.Module):
             break_after = lesson.get("breakAfterMin")
             if break_after is None:
                 break_after = default_break
-            cursor_min = cur_end + int(break_after)
+            cursor_min = cur_end + _safe_int(break_after, default_break)
 
             subject = subjects.get(lesson.get("subjectId") or "", {})
             subject_name = subject.get("name") or lesson.get("note") or "—"
@@ -837,9 +852,14 @@ class ScheduleMod(loader.Module):
             not isinstance(preset, dict)
             or not isinstance(preset.get("subjects"), list)
             or not isinstance(preset.get("days"), list)
+            or not all(isinstance(s, dict) for s in preset["subjects"])
+            or not all(isinstance(d, dict) for d in preset["days"])
         ):
             await utils.answer(message, self.strings["import_invalid"])
             return
+
+        if not isinstance(preset.get("settings"), dict):
+            preset["settings"] = _default_preset()["settings"]
 
         self.set("preset", preset)
 
@@ -1072,8 +1092,8 @@ class ScheduleMod(loader.Module):
                     return
                 lesson["breakAfterMin"] = brk
         else:
-            new_subj = f"{field_raw} {value}".strip()
-            lesson["subjectId"] = self._find_or_create_subject(preset, new_subj)
+            await utils.answer(message, self.strings["edit_usage"])
+            return
 
         self.set("preset", preset)
         await utils.answer(
